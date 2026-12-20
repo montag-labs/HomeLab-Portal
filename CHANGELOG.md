@@ -8,6 +8,8 @@ und die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [1.7.6] - 2026-12-20
+
 ### Sicherheit
 
 - Login-Sperre: Versuche werden jetzt vor der Passwortprüfung gezählt. Vorher konnten gleichzeitig gesendete Anfragen die Grenze von fünf Versuchen umgehen.
