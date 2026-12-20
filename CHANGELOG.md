@@ -8,6 +8,15 @@ und die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Sicherheit
+
+- Login-Sperre: Versuche werden jetzt vor der Passwortprüfung gezählt. Vorher konnten gleichzeitig gesendete Anfragen die Grenze von fünf Versuchen umgehen.
+- SSO: Viele offene Anmeldungen einer einzelnen Adresse blockieren die Anmeldung anderer nicht mehr.
+
+### Behoben
+
+- FRITZ!Box-Scan: Gerätenamen mit XML-Zeichen wie `&` werden nicht mehr doppelt dekodiert.
+
 ## [1.7.5] - 2026-12-20
 
 ### Sicherheit

@@ -37,6 +37,7 @@ type StoredOidcConfig = z.infer<typeof storedConfigSchema>;
 type OidcClientAuthMethod = z.infer<typeof clientAuthMethodSchema>;
 
 interface OidcTransaction {
+  address: string;
   codeVerifier: string;
   nonce: string;
   settingsFingerprint: string;
@@ -210,6 +211,27 @@ function pruneTransactions(now = Date.now()): void {
   }
 }
 
+/**
+ * Frees one slot by dropping the oldest transaction of the address holding the most,
+ * so a single flooding client cannot block new logins or push out those of others.
+ */
+function evictTransaction(): void {
+  const counts = new Map<string, number>();
+  let busiest = "";
+  let most = 0;
+  for (const { address } of transactions.values()) {
+    const count = (counts.get(address) ?? 0) + 1;
+    counts.set(address, count);
+    if (count > most) [busiest, most] = [address, count];
+  }
+  for (const [state, transaction] of transactions) {
+    if (transaction.address === busiest) {
+      transactions.delete(state);
+      return;
+    }
+  }
+}
+
 function readClaim(claims: Record<string, unknown>, claimPath: string): unknown {
   return claimPath.split(".").reduce<unknown>((current, key) => {
     if (!current || typeof current !== "object" || Array.isArray(current)) return undefined;
@@ -300,7 +322,7 @@ async function markStoredConfigVerified(expectedFingerprint: string): Promise<vo
   await atomicWriteConfig(current);
 }
 
-export async function createOidcAuthorizationUrl(): Promise<URL> {
+export async function createOidcAuthorizationUrl(clientAddress: string): Promise<URL> {
   const config = await effectiveConfig();
   if (!config) throw new Error("OIDC is not enabled");
   const configuration = await getConfiguration(config);
@@ -309,8 +331,9 @@ export async function createOidcAuthorizationUrl(): Promise<URL> {
   const state = oidc.randomState();
   const nonce = oidc.randomNonce();
   pruneTransactions();
-  if (transactions.size >= MAX_PENDING_TRANSACTIONS) throw new Error("Too many pending OIDC transactions");
+  if (transactions.size >= MAX_PENDING_TRANSACTIONS) evictTransaction();
   transactions.set(state, {
+    address: clientAddress,
     codeVerifier,
     nonce,
     settingsFingerprint: fingerprint(config),

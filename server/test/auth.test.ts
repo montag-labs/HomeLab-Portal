@@ -52,6 +52,12 @@ describe("admin authentication", () => {
     expect((await login(app, "bootstrap-password-123", "10.0.0.4")).status).toBe(429);
   });
 
+  test("counts parallel attempts before the password is checked", async () => {
+    const responses = await Promise.all(Array.from({ length: 20 }, () => login(app, "nope", "10.0.0.99")));
+    expect(responses.filter((response) => response.status === 401)).toHaveLength(5);
+    expect(responses.filter((response) => response.status === 429)).toHaveLength(15);
+  });
+
   test("requires a matching CSRF token for state-changing requests", async () => {
     const session = await login(app, "bootstrap-password-123", "10.0.0.5");
     const cookie = cookieOf(session);

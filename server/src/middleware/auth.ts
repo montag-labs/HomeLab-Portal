@@ -223,16 +223,17 @@ authRouter.post("/auth/login", async (request, response) => {
   }
   const address = request.ip ?? request.socket.remoteAddress ?? "unknown";
   const now = Date.now();
-  const attempt = loginAttempts.get(address);
-  if (attempt && attempt.resetAt > now && attempt.count >= LOGIN_ATTEMPTS) {
+  const previous = loginAttempts.get(address);
+  const attempt = previous && previous.resetAt > now ? previous : { count: 0, resetAt: now + LOGIN_WINDOW_MS };
+  if (attempt.count >= LOGIN_ATTEMPTS) {
     return response.status(429).json({ error: "Too many login attempts" });
   }
+  // Count before the first await below, otherwise parallel requests all pass the check above.
+  attempt.count += 1;
+  setBounded(loginAttempts, address, attempt, MAX_LOGIN_ATTEMPTS);
   const configured = await isPasswordConfigured();
   const supplied = typeof request.body?.password === "string" ? request.body.password : "";
   if (!configured || !(await verifyAdminPassword(supplied))) {
-    const current = attempt && attempt.resetAt > now ? attempt : { count: 0, resetAt: now + LOGIN_WINDOW_MS };
-    current.count += 1;
-    setBounded(loginAttempts, address, current, MAX_LOGIN_ATTEMPTS);
     return response.status(configured ? 401 : 503).json({
       error: configured ? "Invalid credentials" : "Admin authentication is not configured",
     });
@@ -253,9 +254,10 @@ authRouter.post("/auth/login", async (request, response) => {
   });
 });
 
-authRouter.get("/auth/oidc/login", async (_request, response) => {
+authRouter.get("/auth/oidc/login", async (request, response) => {
   try {
-    response.redirect((await createOidcAuthorizationUrl()).href);
+    const address = request.ip ?? request.socket.remoteAddress ?? "unknown";
+    response.redirect((await createOidcAuthorizationUrl(address)).href);
   } catch (error) {
     console.error("OIDC authorization could not be started:", error instanceof Error ? error.message : error);
     response.redirect("/admin?sso_error=unavailable");

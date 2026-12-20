@@ -10,7 +10,7 @@ const CONCURRENCY = 16;
 
 function xmlValue(xml: string, name: string): string {
   return new RegExp(`<${name}[^>]*>([^<]*)</${name}>`).exec(xml)?.[1]
-    ?.replaceAll("&amp;", "&").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"') ?? "";
+    ?.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&amp;", "&") ?? "";
 }
 
 function detectDeviceIcon(name: string): Device["icon"] {
