@@ -8,6 +8,8 @@ und die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [1.7.5] - 2026-12-20
+
 ### Sicherheit
 
 - Abhängigkeiten aktualisiert: `react-router`/`react-router-dom` auf 7.18.8 (Prototype Pollution im turbo-stream-Deserializer, GHSA-qhgm-jj2j-75wj), `cross-spawn` (nur Entwicklung) auf 7.1.2; außerdem Patch-/Minor-Updates u. a. für TypeScript (7.1), vite, vitest, openid-client, gridstack, i18next, lucide-react und oxlint.
