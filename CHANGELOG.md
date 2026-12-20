@@ -8,6 +8,8 @@ und die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [1.7.7] - 2026-12-20
+
 ### Sicherheit
 
 - Passwort ändern: Falsche Eingaben des aktuellen Passworts sind jetzt auf fünf Versuche in 15 Minuten je Admin-Sitzung begrenzt.
