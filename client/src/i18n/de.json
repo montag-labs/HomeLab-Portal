@@ -259,6 +259,7 @@
     "passwordTooShort": "Das neue Passwort muss mindestens 12 Zeichen lang sein.",
     "passwordMismatch": "Die neuen Passwörter stimmen nicht überein.",
     "currentPasswordIncorrect": "Das aktuelle Passwort ist nicht korrekt.",
+    "tooManyPasswordAttempts": "Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.",
     "passwordChangeError": "Das Passwort konnte nicht geändert werden.",
     "grafanaTitle": "Grafana-Dashboard",
     "grafanaDescription": "Bindet ein Grafana-Dashboard direkt im Portal ein. Die Anmeldung erfolgt in Grafana.",

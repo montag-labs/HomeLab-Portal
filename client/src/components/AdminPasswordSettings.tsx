@@ -34,10 +34,13 @@ export function AdminPasswordSettings() {
       setConfirmation("");
       setSuccess(t("admin.passwordChanged"));
     } catch (reason) {
-      const message = reason instanceof Error && reason.message === "Current password is incorrect"
-        ? t("admin.currentPasswordIncorrect")
-        : t("admin.passwordChangeError");
-      setError(message);
+      const serverMessage = reason instanceof Error ? reason.message : "";
+      const key = serverMessage === "Current password is incorrect"
+        ? "admin.currentPasswordIncorrect"
+        : serverMessage === "Too many password attempts"
+          ? "admin.tooManyPasswordAttempts"
+          : "admin.passwordChangeError";
+      setError(t(key));
     } finally {
       setSaving(false);
     }

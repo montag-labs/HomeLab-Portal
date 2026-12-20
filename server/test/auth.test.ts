@@ -58,6 +58,25 @@ describe("admin authentication", () => {
     expect(responses.filter((response) => response.status === 429)).toHaveLength(15);
   });
 
+  test("limits guesses of the current password per session", async () => {
+    const stolen = await login(app, "bootstrap-password-123", "10.0.0.97");
+    const other = await login(app, "bootstrap-password-123", "10.0.0.98");
+    const change = (session: request.Response, currentPassword: string, ip: string) =>
+      request(app).put("/auth/password").set("X-Forwarded-For", ip).set("Cookie", cookieOf(session))
+        .set("X-CSRF-Token", session.body.csrfToken).send({ currentPassword, newPassword: "short" });
+
+    const guesses = await Promise.all(Array.from({ length: 20 }, (_, index) => change(stolen, "nope", `10.0.1.${index}`)));
+    expect(guesses.filter((response) => response.status === 403)).toHaveLength(5);
+    expect(guesses.filter((response) => response.status === 429)).toHaveLength(15);
+    expect((await change(stolen, "bootstrap-password-123", "10.0.2.1")).status).toBe(429);
+
+    // Other sessions and the login itself stay usable; a correct password resets the counter.
+    for (let index = 0; index < 4; index += 1) expect((await change(other, "nope", "10.0.0.98")).status).toBe(403);
+    expect((await change(other, "bootstrap-password-123", "10.0.0.98")).status).toBe(400);
+    expect((await change(other, "nope", "10.0.0.98")).status).toBe(403);
+    expect((await login(app, "bootstrap-password-123", "10.0.0.97")).status).toBe(200);
+  });
+
   test("requires a matching CSRF token for state-changing requests", async () => {
     const session = await login(app, "bootstrap-password-123", "10.0.0.5");
     const cookie = cookieOf(session);

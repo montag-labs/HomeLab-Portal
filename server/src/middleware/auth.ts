@@ -46,6 +46,17 @@ function setBounded<T>(map: Map<string, T>, key: string, value: T, limit: number
   map.set(key, value);
 }
 
+/** Counts a password attempt and returns false once the limit is reached. Call it before the first await. */
+function consumeAttempt(key: string): boolean {
+  const now = Date.now();
+  const previous = loginAttempts.get(key);
+  const attempt = previous && previous.resetAt > now ? previous : { count: 0, resetAt: now + LOGIN_WINDOW_MS };
+  if (attempt.count >= LOGIN_ATTEMPTS) return false;
+  attempt.count += 1;
+  setBounded(loginAttempts, key, attempt, MAX_LOGIN_ATTEMPTS);
+  return true;
+}
+
 function removeExpiredEntries(now = Date.now()): void {
   for (const [id, session] of sessions) {
     if (session.expiresAt <= now) sessions.delete(id);
@@ -222,15 +233,10 @@ authRouter.post("/auth/login", async (request, response) => {
     return response.status(403).json({ error: "Password login is disabled" });
   }
   const address = request.ip ?? request.socket.remoteAddress ?? "unknown";
-  const now = Date.now();
-  const previous = loginAttempts.get(address);
-  const attempt = previous && previous.resetAt > now ? previous : { count: 0, resetAt: now + LOGIN_WINDOW_MS };
-  if (attempt.count >= LOGIN_ATTEMPTS) {
+  // Counted before the password check below, otherwise parallel requests would all pass the limit.
+  if (!consumeAttempt(address)) {
     return response.status(429).json({ error: "Too many login attempts" });
   }
-  // Count before the first await below, otherwise parallel requests all pass the check above.
-  attempt.count += 1;
-  setBounded(loginAttempts, address, attempt, MAX_LOGIN_ATTEMPTS);
   const configured = await isPasswordConfigured();
   const supplied = typeof request.body?.password === "string" ? request.body.password : "";
   if (!configured || !(await verifyAdminPassword(supplied))) {
@@ -300,9 +306,16 @@ authRouter.post("/auth/logout", requireAdmin, (_request, response) => {
 authRouter.put("/auth/password", requireAdmin, async (request, response) => {
   const currentPassword = typeof request.body?.currentPassword === "string" ? request.body.currentPassword : "";
   const newPassword = typeof request.body?.newPassword === "string" ? request.body.newPassword : "";
+  const authenticated = response.locals.adminSession as { id: string; session: Session };
+  // Per session rather than per address, so a stolen session cannot gain guesses by switching addresses.
+  const attemptKey = `password:${authenticated.id}`;
+  if (!consumeAttempt(attemptKey)) {
+    return response.status(429).json({ error: "Too many password attempts" });
+  }
   if (!(await verifyAdminPassword(currentPassword))) {
     return response.status(403).json({ error: "Current password is incorrect" });
   }
+  loginAttempts.delete(attemptKey);
   if (newPassword.length < 12 || newPassword.length > 256) {
     return response.status(400).json({ error: "New password must contain between 12 and 256 characters" });
   }
@@ -311,7 +324,6 @@ authRouter.put("/auth/password", requireAdmin, async (request, response) => {
   }
   await writeAdminPassword(newPassword);
 
-  const authenticated = response.locals.adminSession as { id: string; session: Session };
   sessions.clear();
   authenticated.session.expiresAt = Date.now() + SESSION_TTL_MS;
   sessions.set(authenticated.id, authenticated.session);
